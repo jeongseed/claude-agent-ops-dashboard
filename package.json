@@ -1,0 +1,30 @@
+{
+  "name": "claude-agent-ops-dashboard",
+  "version": "0.1.0",
+  "description": "Zero-dependency local dashboard for monitoring Claude Code and multi-agent development workflows",
+  "type": "module",
+  "license": "MIT",
+  "author": "Seongwoo Jeong <jeongseed>",
+  "bin": {
+    "claude-ops-dash": "./bin/cli.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/cli.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "ai-agents",
+    "dashboard",
+    "git-worktree",
+    "developer-tools"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jeongseed/claude-agent-ops-dashboard.git"
+  }
+}

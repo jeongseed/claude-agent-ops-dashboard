@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Claude Agent Ops Dashboard</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --ink: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --ok: #16a34a;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    .meta { color: var(--muted); font-size: 13px; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    main {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      gap: 16px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    li {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--accent);
+      margin-right: 6px;
+    }
+    .done { color: var(--ok); text-decoration: line-through; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Claude Agent Ops Dashboard</h1>
+      <div id="workspacePath" class="meta">Loading workspace...</div>
+    </div>
+    <button id="refreshBtn" type="button">Refresh</button>
+  </header>
+
+  <main>
+    <section class="stats">
+      <div class="card"><div class="stat-label">Worktrees</div><div id="statWorktrees" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Dirty Files</div><div id="statDirty" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Open Tasks</div><div id="statOpenTasks" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Completed Tasks</div><div id="statDoneTasks" class="stat-value">0</div></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Git Worktrees</h2>
+        <ul id="worktreeList"></ul>
+      </div>
+      <div class="card">
+        <h2>Markdown Checklist</h2>
+        <ul id="taskList"></ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Recent Commits</h2>
+      <ul id="commitList"></ul>
+    </section>
+  </main>
+
+  <script>
+    async function loadSnapshot() {
+      const response = await fetch("/api/snapshot");
+      const data = await response.json();
+
+      document.getElementById("workspacePath").textContent =
+        data.workspace + " · Updated " + new Date(data.generatedAt).toLocaleTimeString();
+
+      document.getElementById("statWorktrees").textContent = data.git.worktrees.length;
+      document.getElementById("statDirty").textContent = data.git.dirtyFiles;
+      document.getElementById("statOpenTasks").textContent = data.tasks.open;
+      document.getElementById("statDoneTasks").textContent = data.tasks.completed;
+
+      const worktreeList = document.getElementById("worktreeList");
+      worktreeList.innerHTML = data.git.worktrees.length
+        ? data.git.worktrees.map((wt) =>
+            `<li><span class="pill">${wt.branch}</span><span class="mono">${wt.head}</span><div>${wt.path}</div></li>`
+          ).join("")
+        : `<li class="meta">No git worktrees detected.</li>`;
+
+      const taskList = document.getElementById("taskList");
+      taskList.innerHTML = data.tasks.items.length
+        ? data.tasks.items.map((task) =>
+            `<li class="${task.done ? "done" : ""}">${task.done ? "[x]" : "[ ]"} ${task.title} <span class="mono">(${task.sourceFile}:${task.line})</span></li>`
+          ).join("")
+        : `<li class="meta">No checklist items found in TODO.md / TASKS.md / CLAUDE.local.md / README.md.</li>`;
+
+      const commitList = document.getElementById("commitList");
+      commitList.innerHTML = data.git.recentCommits.length
+        ? data.git.recentCommits.map((commit) =>
+            `<li><span class="pill">${commit.hash}</span><span class="mono">${commit.date}</span> ${commit.subject}</li>`
+          ).join("")
+        : `<li class="meta">No recent commits found.</li>`;
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadSnapshot);
+    loadSnapshot();
+  </script>
+</body>
+</html>
